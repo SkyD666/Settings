@@ -53,7 +53,7 @@ infix fun Color.alwaysLight(isAlways: Boolean): Color {
             colorScheme.onErrorContainer -> colorScheme.errorContainer
             colorScheme.inverseOnSurface -> colorScheme.inverseSurface
 
-            else -> Color.Unspecified
+            else -> this
         }
     } else {
         this

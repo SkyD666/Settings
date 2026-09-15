@@ -123,13 +123,12 @@ internal class SettingsLazyListScopeImpl(
             when (itemData) {
                 is Item.MultipleItem -> {
                     val itemContent = itemData.itemContent
-                    val isBaseItem = itemData.isBaseItem(index)
                     lazyListScope.items(
                         count = itemData.count,
                         key = itemData.key,
                         contentType = itemData.contentType,
                     ) {
-                        if (isBaseItem) {
+                        if (itemData.isBaseItem(it)) {
                             CompositionLocalProvider(
                                 LocalSettingsStyle provides SettingsStyle(
                                     baseItemEnabled = enabled,
@@ -137,10 +136,10 @@ internal class SettingsLazyListScopeImpl(
                                     baseItemRoundBottom = !nextIsBase,
                                 ),
                             ) {
-                                remember(this) { SettingsItemScopeImpl(this) }.itemContent(index)
+                                remember(this) { SettingsItemScopeImpl(this) }.itemContent(it)
                             }
                         } else {
-                            remember(this) { SettingsItemScopeImpl(this) }.itemContent(index)
+                            remember(this) { SettingsItemScopeImpl(this) }.itemContent(it)
                         }
                     }
                 }
