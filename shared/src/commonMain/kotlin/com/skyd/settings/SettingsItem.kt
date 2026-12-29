@@ -2,32 +2,32 @@ package com.skyd.settings
 
 import androidx.annotation.IntRange
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -42,6 +42,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,13 +57,17 @@ import com.skyd.settings.dsl.SettingsOtherItemScope
 @Composable
 fun SettingsOtherItemScope.BannerItem(content: @Composable () -> Unit) {
     Column {
+        val contentColor = LocalContentColor.current alwaysLight true
         CompositionLocalProvider(
-            LocalContentColor provides (LocalContentColor.current alwaysLight true),
+            LocalContentColor provides contentColor,
             LocalSettingsStyle provides SettingsStyle(
                 itemHorizontalSpace = 0.dp,
                 itemVerticalSpace = 0.dp,
                 baseItemBackground = Color.Transparent,
+                baseItemContentColor = contentColor,
                 baseItemVerticalPadding = 21.dp,
+                baseItemRoundTop = true,
+                baseItemRoundBottom = true,
             ),
         ) {
             Box(
@@ -76,17 +84,68 @@ fun SettingsOtherItemScope.BannerItem(content: @Composable () -> Unit) {
 
 @Composable
 fun SelectedItem(selected: Boolean, content: @Composable () -> Unit) {
-    if (selected) {
-        CompositionLocalProvider(
-            LocalSettingsStyle provides LocalSettingsStyle.current.copy(
-                baseItemBackground = MaterialTheme.colorScheme.surfaceDim
-            )
-        ) {
-            content()
-        }
-    } else {
+    CompositionLocalProvider(
+        LocalSettingsStyle provides LocalSettingsStyle.current.copy(
+            baseItemSelected = selected,
+        )
+    ) {
         content()
     }
+}
+
+@Composable
+fun SettingsBaseItemScope.SliderSettingsItem(
+    imageVector: ImageVector?,
+    text: String,
+    state: SliderState,
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
+    labelFormatter: (Float) -> String = { it.toString() },
+    enabled: Boolean = SettingsDefaults.baseItemEnabled,
+    onValueChange: (Float) -> Unit,
+) {
+    SliderSettingsItem(
+        painter = imageVector?.let { rememberVectorPainter(image = it) },
+        text = text,
+        state = state,
+        modifier = modifier,
+        onValueChangeFinished = onValueChangeFinished,
+        labelFormatter = labelFormatter,
+        enabled = enabled,
+        onValueChange = onValueChange,
+    )
+}
+
+@Composable
+fun SettingsBaseItemScope.SliderSettingsItem(
+    painter: Painter?,
+    text: String,
+    state: SliderState,
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
+    labelFormatter: (Float) -> String = { it.toString() },
+    enabled: Boolean = SettingsDefaults.baseItemEnabled,
+    onValueChange: (Float) -> Unit,
+) {
+    BaseSettingsItem(
+        icon = painter,
+        text = text,
+        modifier = modifier,
+        enabled = enabled,
+        description = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Slider(
+                    state = state,
+                    onValueChange = onValueChange,
+                    modifier = Modifier.weight(1f),
+                    enabled = enabled,
+                    onValueChangeFinished = onValueChangeFinished,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = labelFormatter(state.value))
+            }
+        },
+    )
 }
 
 @Composable
@@ -131,26 +190,23 @@ fun SettingsBaseItemScope.SliderSettingsItem(
     enabled: Boolean = SettingsDefaults.baseItemEnabled,
     onValueChange: (Float) -> Unit,
 ) {
-    BaseSettingsItem(
-        icon = painter,
+    val state = remember(steps, valueRange) {
+        SliderState(
+            value = value,
+            steps = steps,
+            trackRange = valueRange,
+        )
+    }
+    state.value = value
+    SliderSettingsItem(
+        painter = painter,
         text = text,
+        state = state,
         modifier = modifier,
+        onValueChangeFinished = onValueChangeFinished,
+        labelFormatter = labelFormatter,
         enabled = enabled,
-        description = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Slider(
-                    modifier = Modifier.weight(1f),
-                    value = value,
-                    enabled = enabled,
-                    valueRange = valueRange,
-                    steps = steps,
-                    onValueChangeFinished = onValueChangeFinished,
-                    onValueChange = onValueChange,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(text = labelFormatter(value))
-            }
-        }
+        onValueChange = onValueChange,
     )
 }
 
@@ -186,29 +242,34 @@ fun SettingsBaseItemScope.SwitchSettingsItem(
     onCheckedChange: ((Boolean) -> Unit)?,
 ) {
     val interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
-    BaseSettingsItem(
-        modifier = modifier.toggleable(
-            value = checked,
-            interactionSource = interactionSource,
-            indication = LocalIndication.current,
-            enabled = enabled,
-            role = Role.Switch,
-            onValueChange = { onCheckedChange?.invoke(it) },
-        ),
+    SettingsListItem(
+        modifier = modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
         icon = painter,
         text = text,
-        descriptionText = description,
+        description = description?.let {
+            {
+                Text(
+                    text = it,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
         enabled = enabled,
+        onClick = onCheckedChange?.let { callback -> { callback(!checked) } },
+        interactionSource = interactionSource,
     ) {
         Switch(
             checked = checked,
             enabled = enabled,
             onCheckedChange = onCheckedChange,
-            interactionSource = interactionSource
+            interactionSource = interactionSource,
         )
     }
 }
-
 
 @Composable
 fun SettingsBaseItemScope.SwitchBaseSettingsItem(
@@ -289,7 +350,7 @@ fun SettingsBaseItemScope.RadioSettingsItem(
         description = description,
         selected = selected,
         enabled = enabled,
-        onClick = onClick
+        onClick = onClick,
     )
 }
 
@@ -304,26 +365,30 @@ fun SettingsBaseItemScope.RadioSettingsItem(
     onClick: (() -> Unit)? = null,
 ) {
     val interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
-    BaseSettingsItem(
-        modifier = modifier
-            .selectable(
-                selected = selected,
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = { onClick?.invoke() },
-            ),
+    SettingsListItem(
+        modifier = modifier,
         icon = painter,
         text = text,
-        descriptionText = description,
+        description = description?.let {
+            {
+                Text(
+                    text = it,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
         enabled = enabled,
+        selectable = true,
+        selected = selected,
+        onClick = onClick,
+        interactionSource = interactionSource,
     ) {
         RadioButton(
             selected = selected,
-            onClick = onClick,
+            onClick = null,
             enabled = enabled,
-            interactionSource = interactionSource
+            interactionSource = interactionSource,
         )
     }
 }
@@ -361,7 +426,7 @@ fun SettingsBaseItemScope.ColorSettingsItem(
         text = text,
         modifier = modifier,
         descriptionText = description,
-        onClick = onClick
+        onClick = onClick,
     ) {
         IconButton(onClick = { onClick?.invoke() }) {
             Box(
@@ -369,7 +434,7 @@ fun SettingsBaseItemScope.ColorSettingsItem(
                     .fillMaxSize()
                     .background(
                         color = initColor,
-                        shape = RoundedCornerShape(50.dp)
+                        shape = RoundedCornerShape(50.dp),
                     )
             )
         }
@@ -396,15 +461,16 @@ fun SettingsBaseItemScope.BaseSettingsItem(
             {
                 Text(
                     text = descriptionText,
-                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        } else null,
+        } else {
+            null
+        },
         enabled = enabled,
-        onClick = if (enabled) onClick else null,
-        onLongClick = if (enabled) onLongClick else null,
+        onClick = onClick,
+        onLongClick = onLongClick,
         extraContent = extraContent,
         content = content,
     )
@@ -420,87 +486,167 @@ fun SettingsBaseItemScope.BaseSettingsItem(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     extraContent: (@Composable () -> Unit)? = null,
-    content: (@Composable () -> Unit)? = null
+    content: (@Composable () -> Unit)? = null,
 ) {
-    CompositionLocalProvider(
-        LocalContentColor provides if (enabled) {
-            LocalContentColor.current
-        } else {
-            LocalContentColor.current.copy(alpha = 0.38f)
-        },
+    val selectedState = SettingsDefaults.baseItemSelected
+    SettingsListItem(
+        modifier = modifier,
+        icon = icon,
+        text = text,
+        description = description,
+        enabled = enabled,
+        selectable = selectedState != null,
+        selected = selectedState == true,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        extraContent = extraContent,
+        trailingContent = content,
+    )
+}
+
+@Composable
+private fun currentSegmentedShapes(): ListItemShapes {
+    val roundTop = SettingsDefaults.baseItemRoundTop
+    val roundBottom = SettingsDefaults.baseItemRoundBottom
+    return when {
+        roundTop && roundBottom -> ListItemDefaults.segmentedShapes(index = 0, count = 1)
+        roundTop -> ListItemDefaults.segmentedShapes(index = 0, count = 2)
+        roundBottom -> ListItemDefaults.segmentedShapes(index = 1, count = 2)
+        else -> ListItemDefaults.segmentedShapes(index = 1, count = 3)
+    }
+}
+
+@Composable
+private fun SettingsListItem(
+    modifier: Modifier = Modifier,
+    icon: Painter?,
+    text: String,
+    description: (@Composable () -> Unit)? = null,
+    enabled: Boolean = SettingsDefaults.baseItemEnabled,
+    selectable: Boolean = false,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    extraContent: (@Composable () -> Unit)? = null,
+    interactionSource: MutableInteractionSource? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    val shapes = currentSegmentedShapes()
+    val customContentColor = SettingsDefaults.baseItemContentColor
+    val containerColor = SettingsDefaults.baseItemBackground
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = containerColor,
+        disabledContainerColor = containerColor,
+        contentColor = customContentColor ?: Color.Unspecified,
+        leadingContentColor = customContentColor ?: Color.Unspecified,
+        supportingContentColor = customContentColor ?: Color.Unspecified,
+        trailingContentColor = customContentColor ?: Color.Unspecified,
+    )
+    val contentPadding = PaddingValues(
+        horizontal = 16.dp,
+        vertical = SettingsDefaults.baseItemVerticalPadding,
+    )
+    val leading: (@Composable () -> Unit)? = icon?.let { painter ->
+        {
+            if (SettingsDefaults.baseItemUseColorfulIcon) {
+                Image(
+                    modifier = Modifier.size(24.dp),
+                    painter = painter,
+                    contentDescription = null,
+                )
+            } else {
+                Icon(
+                    modifier = Modifier.size(24.dp),
+                    painter = painter,
+                    contentDescription = null,
+                )
+            }
+        }
+    }
+    val headlineContent: @Composable () -> Unit = {
+        Column {
+            Text(
+                text = text,
+                fontSize = 20.sp,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            extraContent?.invoke()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = SettingsDefaults.itemHorizontalSpace,
+                vertical = SettingsDefaults.itemVerticalSpace,
+            ),
     ) {
-        Row(
-            modifier = Modifier
+        val itemModifier = if (onClick == null) {
+            Modifier
                 .fillMaxWidth()
-                .padding(
-                    horizontal = SettingsDefaults.itemHorizontalSpace,
-                    vertical = SettingsDefaults.itemVerticalSpace,
-                )
-                .clip(
-                    RoundedCornerShape(
-                        topStart = SettingsDefaults.baseItemTopRound,
-                        topEnd = SettingsDefaults.baseItemTopRound,
-                        bottomStart = SettingsDefaults.baseItemBottomRound,
-                        bottomEnd = SettingsDefaults.baseItemBottomRound,
-                    )
-                )
-                .run {
-                    if (onClick != null && enabled) {
-                        combinedClickable(onLongClick = onLongClick) { onClick() }
-                    } else this
-                }
-                .heightIn(min = 60.dp)
+                .clip(shapes.shape)
                 .then(modifier)
-                .background(color = SettingsDefaults.baseItemBackground)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                if (SettingsDefaults.baseItemUseColorfulIcon) {
-                    Image(
-                        modifier = Modifier
-                            .padding(6.dp)
-                            .padding(start = 4.dp)
-                            .size(24.dp),
-                        painter = icon,
-                        contentDescription = null
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .then(modifier)
+        }
+        when {
+            selectable && onClick != null -> SegmentedListItem(
+                selected = selected,
+                onClick = onClick,
+                shapes = shapes,
+                modifier = itemModifier,
+                enabled = enabled,
+                leadingContent = leading,
+                trailingContent = trailingContent,
+                supportingContent = description,
+                onLongClick = onLongClick,
+                colors = colors,
+                contentPadding = contentPadding,
+                interactionSource = interactionSource,
+                content = headlineContent,
+            )
+
+            onClick != null -> SegmentedListItem(
+                onClick = onClick,
+                shapes = shapes,
+                modifier = itemModifier,
+                enabled = enabled,
+                leadingContent = leading,
+                trailingContent = trailingContent,
+                supportingContent = description,
+                onLongClick = onLongClick,
+                colors = colors,
+                contentPadding = contentPadding,
+                interactionSource = interactionSource,
+                content = headlineContent,
+            )
+
+            else -> SegmentedListItem(
+                shapes = shapes,
+                modifier = itemModifier,
+                enabled = enabled,
+                leadingContent = leading,
+                trailingContent = trailingContent,
+                supportingContent = description,
+                colors = if (selected) {
+                    colors.copy(
+                        containerColor = colors.selectedContainerColor,
+                        contentColor = colors.selectedContentColor,
+                        leadingContentColor = colors.selectedLeadingContentColor,
+                        supportingContentColor = colors.selectedSupportingContentColor,
+                        trailingContentColor = colors.selectedTrailingContentColor,
                     )
                 } else {
-                    Icon(
-                        modifier = Modifier
-                            .padding(6.dp)
-                            .padding(start = 4.dp)
-                            .size(24.dp),
-                        painter = icon,
-                        contentDescription = null,
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(
-                        horizontal = 10.dp,
-                        vertical = SettingsDefaults.baseItemVerticalPadding,
-                    )
-            ) {
-                Text(
-                    text = text,
-                    fontSize = 20.sp,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                extraContent?.invoke()
-                if (description != null) {
-                    Box(modifier = Modifier.padding(top = 2.dp)) {
-                        description.invoke()
-                    }
-                }
-            }
-            content?.let {
-                Box(modifier = Modifier.padding(end = 10.dp)) { it.invoke() }
-            }
+                    colors
+                },
+                contentPadding = contentPadding,
+                content = headlineContent,
+            )
         }
     }
 }
@@ -511,7 +657,7 @@ fun SettingsOtherItemScope.CategorySettingsItem(text: String) {
         modifier = Modifier.padding(
             start = 20.dp,
             end = 20.dp,
-            bottom = 8.dp
+            bottom = 8.dp,
         ),
         text = text,
         style = MaterialTheme.typography.titleMedium,

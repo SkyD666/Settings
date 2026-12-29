@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.skyd.settings.CategorySettingsItem
 import com.skyd.settings.LocalSettingsStyle
-import com.skyd.settings.SettingsStyle
 import com.skyd.settings.suspendString
 
 @SettingsLazyScopeMarker
@@ -61,7 +60,9 @@ internal class SettingsLazyListScopeImpl(
             contentType = contentType,
             content = { remember(this) { SettingsItemScopeImpl(this) }.content() },
         )
-        if (isFirstItem) isFirstItem = false
+        if (isFirstItem) {
+            isFirstItem = false
+        }
     }
 
     override fun items(
@@ -76,7 +77,9 @@ internal class SettingsLazyListScopeImpl(
             contentType = contentType,
             itemContent = { remember(this) { SettingsItemScopeImpl(this) }.itemContent(it) },
         )
-        if (isFirstItem) isFirstItem = false
+        if (isFirstItem) {
+            isFirstItem = false
+        }
     }
 
     override fun group(
@@ -105,10 +108,12 @@ internal class SettingsLazyListScopeImpl(
     ) {
         if (!isFirstItem) {
             lazyListScope.item {
-                Spacer(modifier = Modifier.Companion.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
-        if (isFirstItem) isFirstItem = false
+        if (isFirstItem) {
+            isFirstItem = false
+        }
         if (category != null) {
             lazyListScope.item {
                 remember(this) { SettingsOtherItemScopeImpl(this) }.category()
@@ -118,8 +123,8 @@ internal class SettingsLazyListScopeImpl(
         groupScope.content()
         val items = groupScope.items
         items.forEachIndexed { index, itemData ->
-            val prevIsBase = isBase(items = items, index = index - 1)
-            val nextIsBase = isBase(items = items, index = index + 1)
+            val prevIsBase = isBase(items = items, index = index - 1, fromStart = false)
+            val nextIsBase = isBase(items = items, index = index + 1, fromStart = true)
             when (itemData) {
                 is Item.MultipleItem -> {
                     val itemContent = itemData.itemContent
@@ -127,19 +132,29 @@ internal class SettingsLazyListScopeImpl(
                         count = itemData.count,
                         key = itemData.key,
                         contentType = itemData.contentType,
-                    ) {
-                        if (itemData.isBaseItem(it)) {
+                    ) { itemIndex ->
+                        if (itemData.isBaseItem(itemIndex)) {
+                            val roundTop = if (itemIndex == 0) {
+                                !prevIsBase
+                            } else {
+                                !itemData.isBaseItem(itemIndex - 1)
+                            }
+                            val roundBottom = if (itemIndex == itemData.count - 1) {
+                                !nextIsBase
+                            } else {
+                                !itemData.isBaseItem(itemIndex + 1)
+                            }
                             CompositionLocalProvider(
-                                LocalSettingsStyle provides SettingsStyle(
+                                LocalSettingsStyle provides LocalSettingsStyle.current.copy(
                                     baseItemEnabled = enabled,
-                                    baseItemRoundTop = !prevIsBase,
-                                    baseItemRoundBottom = !nextIsBase,
+                                    baseItemRoundTop = roundTop,
+                                    baseItemRoundBottom = roundBottom,
                                 ),
                             ) {
-                                remember(this) { SettingsItemScopeImpl(this) }.itemContent(it)
+                                remember(this) { SettingsItemScopeImpl(this) }.itemContent(itemIndex)
                             }
                         } else {
-                            remember(this) { SettingsItemScopeImpl(this) }.itemContent(it)
+                            remember(this) { SettingsItemScopeImpl(this) }.itemContent(itemIndex)
                         }
                     }
                 }
@@ -153,22 +168,22 @@ internal class SettingsLazyListScopeImpl(
                         when (lazyContent) {
                             is SettingsSingleContent.SettingsBaseContent -> {
                                 CompositionLocalProvider(
-                                    LocalSettingsStyle provides SettingsStyle(
+                                    LocalSettingsStyle provides LocalSettingsStyle.current.copy(
                                         baseItemEnabled = enabled,
                                         baseItemRoundTop = !prevIsBase,
                                         baseItemRoundBottom = !nextIsBase,
                                     ),
                                 ) {
-                                    lazyContent.content(remember(this) {
-                                        SettingsBaseItemScopeImpl(
-                                            this
-                                        )
-                                    })
+                                    lazyContent.content(
+                                        remember(this) { SettingsBaseItemScopeImpl(this) }
+                                    )
                                 }
                             }
 
                             is SettingsSingleContent.SettingsOtherContent -> {
-                                lazyContent.content(remember(this) { SettingsOtherItemScopeImpl(this) })
+                                lazyContent.content(
+                                    remember(this) { SettingsOtherItemScopeImpl(this) }
+                                )
                             }
                         }
                     }
@@ -187,10 +202,21 @@ internal class SettingsLazyListScopeImpl(
         content = content,
     )
 
-    private fun isBase(items: MutableList<Item>, index: Int): Boolean {
+    private fun isBase(
+        items: MutableList<Item>,
+        index: Int,
+        fromStart: Boolean,
+    ): Boolean {
         val item = items.getOrNull(index)
         return when (item) {
-            is Item.MultipleItem -> item.isBaseItem(index)
+            is Item.MultipleItem -> {
+                if (item.count <= 0) {
+                    false
+                } else {
+                    item.isBaseItem(if (fromStart) 0 else item.count - 1)
+                }
+            }
+
             is Item.SingleItem -> item.content is SettingsSingleContent.SettingsBaseContent
             null -> false
         }

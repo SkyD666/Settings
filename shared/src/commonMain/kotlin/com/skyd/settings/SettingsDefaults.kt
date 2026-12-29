@@ -13,7 +13,9 @@ data class SettingsStyle(
     val itemVerticalSpace: Dp = 1.dp,
     val baseItemVerticalPadding: Dp = 14.dp,
     val baseItemBackground: Color? = null,
+    val baseItemContentColor: Color? = null,
     val baseItemEnabled: Boolean = true,
+    val baseItemSelected: Boolean? = null,
     val baseItemRoundTop: Boolean = false,
     val baseItemRoundBottom: Boolean = false,
     val baseItemUseColorfulIcon: Boolean = false,
@@ -22,8 +24,8 @@ data class SettingsStyle(
 val LocalSettingsStyle = compositionLocalOf { SettingsStyle() }
 
 object SettingsDefaults {
-    internal val itemRoundLarge = 20.dp
-    internal val itemRoundSmall = 5.dp
+    internal val itemRoundLarge = 16.dp
+    internal val itemRoundSmall = 4.dp
 
     val itemTopBottomSpace: Dp
         @Composable get() = LocalSettingsStyle.current.itemTopBottomSpace
@@ -37,8 +39,12 @@ object SettingsDefaults {
     val baseItemBackground: Color
         @Composable get() = LocalSettingsStyle.current.baseItemBackground
             ?: MaterialTheme.colorScheme.surfaceContainerHighest
+    val baseItemContentColor: Color?
+        @Composable get() = LocalSettingsStyle.current.baseItemContentColor
     val baseItemEnabled: Boolean
         @Composable get() = LocalSettingsStyle.current.baseItemEnabled
+    val baseItemSelected: Boolean?
+        @Composable get() = LocalSettingsStyle.current.baseItemSelected
     val baseItemRoundTop: Boolean
         @Composable get() = LocalSettingsStyle.current.baseItemRoundTop
     val baseItemRoundBottom: Boolean
