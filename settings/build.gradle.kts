@@ -53,11 +53,12 @@ kotlin {
     }
 }
 
+group = "io.github.skyd666"
+version = "1.0-beta10"
+
 mavenPublishing {
     publishToMavenCentral(automaticRelease = true)
     signAllPublications()
-
-    coordinates("io.github.skyd666", "settings", "1.0-beta10")
 
     pom {
         name = "Settings"
